@@ -1,4 +1,4 @@
-import styles from "./page.module.css";
+// import styles from "./page.module.css";
 import { db } from "@repo/db";
 
 export const dynamic = "force-dynamic";
@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 const Home = async () => {
   const users = await db.orm.public.User.select("id", "email", "name").all();
   return (
-    <div className={styles.page}>
+    <div className="">
       <main>
         <h1>Expense Tracker</h1>
         <p>Web application is running successfully.</p>
