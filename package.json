@@ -9,12 +9,34 @@
     "check-types": "turbo run check-types"
   },
   "devDependencies": {
+    "@types/pg": "^8.20.0",
     "prettier": "3.9.6",
+    "prisma": "8.0.0-rc.41",
     "turbo": "^2.11.14",
     "typescript": "7.0.2"
   },
   "packageManager": "pnpm@11.25.0",
   "engines": {
     "node": ">=24"
+  },
+  "dependencies": {
+    "@prisma/composer": "0.41.3",
+    "@prisma/composer-prisma-cloud": "0.41.3",
+    "@prisma/orm-family-sql": "8.0.0-rc.28",
+    "@prisma/orm-framework": "8.0.0-rc.28",
+    "@prisma/orm-postgres": "8.0.0-rc.28",
+    "@prisma/orm-target-postgres": "8.0.0-rc.28",
+    "@prisma/orm-toolchain": "8.0.0-rc.28",
+    "effect": "4.1.4",
+    "pg": "^8.22.0",
+    "temporal-polyfill": "^1.0.8"
+  },
+  "pnpm": {
+    "overrides": {
+      "@effect/platform-bun": "4.1.4",
+      "@effect/platform-node": "4.1.4",
+      "@effect/platform-node-shared": "4.1.4",
+      "effect": "4.1.4"
+    }
   }
 }
