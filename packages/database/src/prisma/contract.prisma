@@ -1,22 +1,286 @@
 // use prisma-8
+// RupeeNest's database contract. Keep Prisma 8 contract artifacts generated
+// with `pnpm contract:emit`; do not edit contract.json or contract.d.ts by hand.
 
-model User {
-  id        Int                @id @default(autoincrement())
-  email     String             @unique
-  username  String?
-  name      String?
-  bio       String?
-  posts     Post[]
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+enum AccountType {
+  CASH
+  BANK
+  UPI
+  CREDIT_CARD
+  WALLET
+  OTHER
 }
 
-model Post {
-  id        Int                @id @default(autoincrement())
-  title     String
-  content   String?
-  author    User               @relation(fields: [authorId], references: [id])
-  authorId  Int
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+enum CategoryType {
+  INCOME
+  EXPENSE
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum RecurringTransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum BudgetPeriod {
+  WEEKLY
+  MONTHLY
+  YEARLY
+  CUSTOM
+}
+
+enum RecurringFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum Theme {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+model User {
+  id                    Uuid                  @id @onCreate(uuid())
+  firebaseUid           String               @unique
+  email                 String               @unique
+  displayName           String?
+  photoUrl              String?
+  phoneNumber           String?
+  isActive              Boolean              @default(true)
+  onboardingCompletedAt TimestamptzJsDate(3)?
+  createdAt             TimestamptzJsDate(3) @default(now()) @onCreate(now())
+  updatedAt             temporal.UpdatedAt
+  preference            UserPreference?
+  accounts              Account[]
+  categories            Category[]
+  transactions          Transaction[]
+  budgets               Budget[]
+  recurringTransactions RecurringTransaction[]
+  tags                  Tag[]
+
+  @@index([isActive])
+}
+
+model UserPreference {
+  id                              Uuid     @id @onCreate(uuid())
+  userId                          Uuid     @unique
+  baseCurrency                    Varchar(3) @default("INR")
+  timezone                        String   @default("Asia/Kolkata")
+  locale                          String   @default("en-IN")
+  dateFormat                      String   @default("DD/MM/YYYY")
+  theme                           Theme    @default(SYSTEM)
+  weekStartDay                    Int      @default(1)
+  notificationsEnabled            Boolean  @default(true)
+  emailNotificationsEnabled       Boolean  @default(true)
+  pushNotificationsEnabled        Boolean  @default(true)
+  budgetAlertsEnabled             Boolean  @default(true)
+  recurringRemindersEnabled      Boolean  @default(true)
+  biometricEnabled                Boolean  @default(false)
+  createdAt                       TimestamptzJsDate(3) @default(now()) @onCreate(now())
+  updatedAt                       temporal.UpdatedAt
+  user                            User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@check(expression: sql`"weekStartDay" BETWEEN 0 AND 6`, name: "ck_preference_week_start_day_range")
+  @@check(expression: sql`"baseCurrency" ~ '^[A-Z]{3}$'`, name: "ck_preference_currency_code")
+}
+
+model Account {
+  id                Uuid        @id @onCreate(uuid())
+  userId            Uuid
+  name              String
+  type              AccountType
+  institutionName   String?
+  accountNumberLast4 String?
+  currency          Varchar(3)  @default("INR")
+  openingBalance    NumericString(19, 4)
+  creditLimit       NumericString(19, 4)?
+  color             String?
+  icon              String?
+  isDefault         Boolean     @default(false)
+  isArchived        Boolean     @default(false)
+  includeInNetWorth Boolean     @default(true)
+  createdAt         TimestamptzJsDate(3) @default(now()) @onCreate(now())
+  updatedAt         temporal.UpdatedAt
+  user              User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  sourceTransactions Transaction[] @relation("SourceAccount")
+  destinationTransactions Transaction[] @relation("DestinationAccount")
+
+  @@unique([id, userId])
+  @@index([userId, isArchived, type])
+  @@index([userId, isDefault])
+  @@check(expression: sql`"creditLimit" IS NULL OR "creditLimit" >= 0`, name: "ck_account_credit_limit_nonnegative")
+  @@check(expression: sql`currency ~ '^[A-Z]{3}$'`, name: "ck_account_currency_code")
+}
+
+model Category {
+  id          Uuid         @id @onCreate(uuid())
+  userId      Uuid?
+  name        String
+  type        CategoryType
+  systemKey   String?      @unique
+  description String?
+  icon        String?
+  color       String?
+  parentId    Uuid?
+  isSystem    Boolean      @default(false)
+  isActive    Boolean      @default(true)
+  createdAt   TimestamptzJsDate(3) @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+  user        User?        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  parent      Category?    @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children    Category[]   @relation("CategoryTree")
+  transactions Transaction[]
+  budgets     Budget[]
+  recurringTransactions RecurringTransaction[]
+
+  @@unique([id, userId])
+  @@index([userId, type, isActive])
+  @@index([parentId])
+  @@check(expression: sql`("isSystem" AND "userId" IS NULL AND "systemKey" IS NOT NULL) OR (NOT "isSystem" AND "userId" IS NOT NULL AND "systemKey" IS NULL)`, name: "ck_category_system_ownership")
+}
+
+model Transaction {
+  id                       Uuid                @id @onCreate(uuid())
+  userId                   Uuid
+  accountId                Uuid
+  destinationAccountId     Uuid?
+  categoryId               Uuid?
+  type                     TransactionType
+  amount                   NumericString(19, 4)
+  currency                 Varchar(3)          @default("INR")
+  description              String?
+  notes                    String?
+  merchant                 String?
+  transactionDate          TimestamptzJsDate(3)
+  exchangeRate             NumericString(19, 8)?
+  convertedAmount          NumericString(19, 4)?
+  convertedCurrency        Varchar(3)?
+  recurringRuleId          Uuid?
+  scheduledOccurrenceAt    TimestamptzJsDate(3)?
+  createdAt                TimestamptzJsDate(3) @default(now()) @onCreate(now())
+  updatedAt                temporal.UpdatedAt
+  user                     User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  account                  Account             @relation("SourceAccount", fields: [accountId, userId], references: [id, userId], onDelete: Restrict)
+  destinationAccount       Account?            @relation("DestinationAccount", fields: [destinationAccountId, userId], references: [id, userId], onDelete: Restrict)
+  category                 Category?           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  recurringRule            RecurringTransaction? @relation(fields: [recurringRuleId, userId], references: [id, userId], onDelete: Restrict)
+  attachments              TransactionAttachment[]
+  tags                     TransactionTag[]
+
+  @@unique([id, userId])
+  @@unique([recurringRuleId, scheduledOccurrenceAt])
+  @@index([userId, transactionDate])
+  @@index([userId, type, transactionDate])
+  @@index([accountId, transactionDate])
+  @@index([destinationAccountId, transactionDate])
+  @@index([categoryId, transactionDate])
+  @@check(expression: sql`amount > 0`, name: "ck_transaction_amount_positive")
+  @@check(expression: sql`currency ~ '^[A-Z]{3}$' AND ("convertedCurrency" IS NULL OR "convertedCurrency" ~ '^[A-Z]{3}$')`, name: "ck_transaction_currency_codes")
+  @@check(expression: sql`("type" = 'TRANSFER' AND "destinationAccountId" IS NOT NULL AND "destinationAccountId" <> "accountId" AND "categoryId" IS NULL) OR ("type" IN ('INCOME', 'EXPENSE') AND "destinationAccountId" IS NULL)`, name: "ck_transaction_type_accounts")
+  @@check(expression: sql`("recurringRuleId" IS NULL AND "scheduledOccurrenceAt" IS NULL) OR ("recurringRuleId" IS NOT NULL AND "scheduledOccurrenceAt" IS NOT NULL)`, name: "ck_transaction_recurring_occurrence")
+  @@check(expression: sql`("exchangeRate" IS NULL AND "convertedAmount" IS NULL AND "convertedCurrency" IS NULL) OR ("exchangeRate" > 0 AND "convertedAmount" > 0 AND "convertedCurrency" IS NOT NULL)`, name: "ck_transaction_conversion_fields")
+}
+
+model Budget {
+  id             Uuid         @id @onCreate(uuid())
+  userId         Uuid
+  categoryId     Uuid?
+  name           String
+  amount         NumericString(19, 4)
+  currency       Varchar(3)   @default("INR")
+  period         BudgetPeriod
+  startDate      TimestamptzJsDate(3)
+  endDate        TimestamptzJsDate(3)?
+  rolloverEnabled Boolean    @default(false)
+  isActive       Boolean      @default(true)
+  createdAt      TimestamptzJsDate(3) @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
+  user           User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  category       Category?    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@index([userId, isActive, startDate])
+  @@index([categoryId])
+  @@check(expression: sql`amount > 0`, name: "ck_budget_amount_positive")
+  @@check(expression: sql`currency ~ '^[A-Z]{3}$'`, name: "ck_budget_currency_code")
+  @@check(expression: sql`"endDate" IS NULL OR "endDate" >= "startDate"`, name: "ck_budget_dates")
+}
+
+model RecurringTransaction {
+  id              Uuid                     @id @onCreate(uuid())
+  userId          Uuid
+  accountId       Uuid
+  categoryId      Uuid?
+  type            RecurringTransactionType
+  amount          NumericString(19, 4)
+  currency        Varchar(3)               @default("INR")
+  description     String
+  frequency       RecurringFrequency
+  interval        Int                      @default(1)
+  startDate       TimestamptzJsDate(3)
+  endDate         TimestamptzJsDate(3)?
+  nextDueAt       TimestamptzJsDate(3)
+  lastGeneratedAt TimestamptzJsDate(3)?
+  autoCreate      Boolean                  @default(false)
+  isActive        Boolean                  @default(true)
+  createdAt       TimestamptzJsDate(3)     @default(now()) @onCreate(now())
+  updatedAt       temporal.UpdatedAt
+  user            User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  account         Account                  @relation(fields: [accountId, userId], references: [id, userId], onDelete: Restrict)
+  category        Category?                @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  transactions    Transaction[]
+
+  @@unique([id, userId])
+  @@index([userId, isActive, nextDueAt])
+  @@check(expression: sql`amount > 0`, name: "ck_recurring_amount_positive")
+  @@check(expression: sql`currency ~ '^[A-Z]{3}$'`, name: "ck_recurring_currency_code")
+  @@check(expression: sql`interval >= 1`, name: "ck_recurring_interval_positive")
+  @@check(expression: sql`"endDate" IS NULL OR "endDate" >= "startDate"`, name: "ck_recurring_dates")
+}
+
+model TransactionAttachment {
+  id            Uuid        @id @onCreate(uuid())
+  transactionId Uuid
+  storagePath   String
+  fileName      String
+  contentType   String
+  fileSize      BigInt
+  createdAt     TimestamptzJsDate(3) @default(now()) @onCreate(now())
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@index([transactionId, createdAt])
+  @@check(expression: sql`"fileSize" > 0`, name: "ck_attachment_file_size_positive")
+}
+
+model Tag {
+  id           Uuid             @id @onCreate(uuid())
+  userId       Uuid
+  name         String
+  color        String?
+  createdAt    TimestamptzJsDate(3) @default(now()) @onCreate(now())
+  user         User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transactions TransactionTag[]
+
+  @@unique([id, userId])
+  @@unique([userId, name])
+}
+
+model TransactionTag {
+  id            Uuid        @id @onCreate(uuid())
+  transactionId Uuid
+  tagId         Uuid
+  userId        Uuid
+  createdAt     TimestamptzJsDate(3) @default(now()) @onCreate(now())
+  transaction   Transaction @relation(fields: [transactionId, userId], references: [id, userId], onDelete: Restrict)
+  tag           Tag         @relation(fields: [tagId, userId], references: [id, userId], onDelete: Restrict)
+
+  @@unique([transactionId, tagId])
+  @@index([tagId, userId])
 }

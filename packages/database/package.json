@@ -25,6 +25,7 @@
     "db:deploy": "prisma db migrate --no-advance-ref",
     "db:verify": "prisma db verify",
     "check-types": "tsc --noEmit",
+    "test": "node --import tsx --test src/validation.test.ts src/contract.validation.test.ts",
     "seed": "tsx src/seed.ts"
   },
   "devDependencies": {
