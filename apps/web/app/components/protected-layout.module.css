@@ -1,0 +1,76 @@
+.appFrame { min-height: 100vh; display: flex; background: #f5f7f3; color: #1b3930; }
+
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 5;
+  width: 248px;
+  display: flex;
+  flex-direction: column;
+  padding: 25px 17px 18px;
+  border-right: 1px solid #e5eae2;
+  background: #fff;
+}
+
+.brand { display: flex; align-items: center; gap: 11px; padding: 0 10px; }
+.brandMark { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 12px; background: #1b4438; color: #d1edaa; font-size: 20px; font-weight: 700; }
+.brandName { color: #193d32; font-size: 19px; font-weight: 750; letter-spacing: -.8px; }
+.brandName span { color: #7e9c6c; font-weight: 500; }
+.workspaceTag { margin: 42px 12px 11px; color: #a1aaa3; font-size: 9px; font-weight: 750; letter-spacing: 1.2px; }
+.navList { display: flex; flex-direction: column; gap: 5px; }
+.navItem { display: flex; align-items: center; gap: 13px; min-height: 45px; padding: 0 12px; border-radius: 10px; color: #718078; font-size: 12px; font-weight: 570; transition: color .16s ease, background .16s ease; }
+.navItem:hover { background: #f5f8f2; color: #274d3c; }
+.navItemActive { background: #edf4e7; color: #315c40; font-weight: 700; }
+.navItemActive:hover { background: #e9f1e1; }
+.sidebarBottom { margin-top: auto; }
+.privacyCard { padding: 14px 13px; border: 1px solid #e7eddf; border-radius: 13px; background: #f8faf5; }
+.privacyIcon { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 9px; background: #eaf2e2; color: #71935b; }
+.privacyCard strong { display: block; margin-top: 11px; color: #405d4c; font-size: 11px; }
+.privacyCard p { margin-top: 5px; color: #87938a; font-size: 9px; line-height: 1.55; }
+.signOut { width: 100%; min-height: 41px; display: flex; align-items: center; gap: 11px; margin-top: 14px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: #8b9690; font-size: 11px; text-align: left; cursor: pointer; }
+.signOut:hover { background: #f7f8f5; color: #7d514c; }
+
+.contentArea { width: calc(100% - 248px); min-height: 100vh; margin-left: 248px; }
+.topbar { min-height: 84px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 43px; border-bottom: 1px solid #e6ebe3; background: rgba(255,255,255,.75); }
+.topbarCopy { display: flex; flex-direction: column; gap: 5px; }
+.topbarEyebrow { color: #a0aaa2; font-size: 9px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.topbarTitle { color: #29483a; font-size: 16px; font-weight: 650; letter-spacing: -.25px; }
+.topbarRight { display: flex; align-items: center; gap: 12px; }
+.todayBadge { display: flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid #e8ede4; border-radius: 9px; background: white; color: #78867d; font-size: 10px; }
+.todayDot { width: 6px; height: 6px; border-radius: 50%; background: #86a96b; }
+.userBadge { display: flex; align-items: center; gap: 9px; padding-left: 13px; border-left: 1px solid #e6ebe3; }
+.userAvatar { width: 34px; height: 34px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: #e8efdf; color: #537449; font-size: 12px; font-weight: 750; }
+.userAvatar img { width: 100%; height: 100%; object-fit: cover; }
+.userName { max-width: 120px; overflow: hidden; color: #50645a; font-size: 10px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.mobileSignOut { display: none; width: 33px; height: 33px; place-items: center; border: 1px solid #e6ebe3; border-radius: 9px; background: #fff; color: #7f8d83; cursor: pointer; }
+.pageContent { width: min(100%, 1280px); margin: 0 auto; padding: 35px 43px 60px; }
+.mobileBrand { display: none; }
+.loadingScreen { min-height: 100vh; display: grid; place-items: center; background: #f5f7f3; }
+.loadingCard { display: flex; align-items: center; gap: 12px; color: #6d7c72; font-size: 12px; }
+.loadingSpinner { width: 21px; height: 21px; border: 2px solid #dfe8d8; border-top-color: #6d9356; border-radius: 50%; animation: loadingSpin .8s linear infinite; }
+@keyframes loadingSpin { to { transform: rotate(360deg); } }
+
+@media (max-width: 900px) {
+  .sidebar { width: 212px; }
+  .contentArea { width: calc(100% - 212px); margin-left: 212px; }
+  .topbar { padding: 0 25px; }
+  .pageContent { padding: 30px 25px 50px; }
+}
+
+@media (max-width: 680px) {
+  .appFrame { display: block; padding-bottom: 72px; }
+  .sidebar { position: fixed; inset: auto 0 0; width: 100%; height: 68px; flex-direction: row; align-items: center; padding: 5px max(10px, env(safe-area-inset-left)) calc(5px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid #e4e9e1; background: rgba(255,255,255,.97); box-shadow: 0 -8px 24px rgba(36, 57, 42, .04); }
+  .brand, .workspaceTag, .sidebarBottom { display: none; }
+  .navList { width: 100%; flex-direction: row; justify-content: space-around; gap: 2px; }
+  .navItem { min-width: 0; min-height: 54px; flex: 1; flex-direction: column; justify-content: center; gap: 4px; padding: 3px 1px; border-radius: 9px; font-size: 8px; }
+  .navItem svg { width: 19px; height: 19px; }
+  .contentArea { width: 100%; margin: 0; min-height: calc(100vh - 68px); }
+  .topbar { min-height: 70px; padding: 0 19px; }
+  .topbarEyebrow { font-size: 8px; }
+  .topbarTitle { font-size: 14px; }
+  .todayBadge { display: none; }
+  .userBadge { padding-left: 9px; }
+  .userName { display: none; }
+  .mobileSignOut { display: grid; }
+  .pageContent { padding: 25px 18px 38px; }
+}

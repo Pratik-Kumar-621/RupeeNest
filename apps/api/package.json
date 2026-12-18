@@ -4,9 +4,12 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "build": "tsc",
     "compile": "tsc",
-    "dev": "npm run compile && node ./dist/index.js",
-    "start": "node ./dist/index.js"
+    "check-types": "tsc --noEmit",
+    "dev": "tsx watch src/index.ts",
+    "start": "node --import tsx ./dist/index.js",
+    "test": "pnpm compile && node --import tsx --test test/*.test.mjs"
   },
   "keywords": [],
   "author": "",
@@ -14,7 +17,12 @@
   "type": "module",
   "dependencies": {
     "@apollo/server": "^6.0.0",
-    "graphql": "^17.1.0"
+    "@repo/db": "workspace:*",
+    "dotenv": "^18.0.10",
+    "firebase-admin": "^14.7.0",
+    "graphql": "^17.1.0",
+    "zod": "^4.6.7",
+    "tsx": "^4.23.16"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
