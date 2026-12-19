@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { getGoogleSignInErrorMessage, useAuth } from "./components/auth-provider";
 import { GoogleMark } from "./components/google-mark";
-import { Icon } from "./components/icon";
+import { Icon } from "./components/app-icon";
 import styles from "./page.module.css";
 
 export default function LandingPage() {

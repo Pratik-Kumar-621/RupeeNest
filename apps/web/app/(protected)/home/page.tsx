@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useAuth } from "../../components/auth-provider";
-import { Icon } from "../../components/icon";
+import { Icon } from "../../components/app-icon";
 import styles from "../../components/screens.module.css";
 import { fetchCurrentUser } from "@/store/actions/user.actions";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";

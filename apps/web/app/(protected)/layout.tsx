@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "../components/auth-provider";
-import { Icon, type IconName } from "../components/icon";
+import { Icon, type IconName } from "../components/app-icon";
 import styles from "../components/protected-layout.module.css";
 import { useAppSelector } from "@/store/hooks";
 

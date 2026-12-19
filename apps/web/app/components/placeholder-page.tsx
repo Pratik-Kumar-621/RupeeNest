@@ -1,4 +1,4 @@
-import { Icon, type IconName } from "./icon";
+import { Icon, type IconName } from "./app-icon";
 import styles from "./screens.module.css";
 
 type PlaceholderPageProps = {
