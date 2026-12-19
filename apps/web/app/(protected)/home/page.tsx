@@ -1,31 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { motion } from "motion/react";
-import { useAuth } from "../../components/auth-provider";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { Icon } from "../../components/app-icon";
 import { AccountModal, TransactionModal } from "../../components/finance-forms";
-import { useFinance, type TransactionInput } from "../../components/finance-context";
-import { formatMoney, getDateKey, monthKey } from "../../components/finance-utils";
+import { useFinance, type TransactionInput, type TransactionType } from "../../components/finance-context";
+import { formatDate, formatMoney, getDateKey, monthKey } from "../../components/finance-utils";
 import { fetchCurrentUser } from "@/store/actions/user.actions";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { EmptyState, ErrorState, LoadState, TransactionItem } from "../../components/workspace-ui";
+import { ErrorState, LoadState } from "../../components/workspace-ui";
+import styles from "./overview.module.css";
 
-function greeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
+type WeeklySpend = { current: number[]; previous: number[] };
+
+function changeText(current: number, previous: number, monthName: string) {
+  if (!previous) return current ? `New activity vs ${monthName}` : `No activity vs ${monthName}`;
+  const change = ((current - previous) / previous) * 100;
+  const prefix = change > 0 ? "+" : "";
+  return `${prefix}${change.toFixed(1)}% vs ${monthName}`;
+}
+
+function currencyCompact(value: number, currency: string, locale: string) {
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(value);
+  } catch {
+    return formatMoney(value, currency, locale);
+  }
 }
 
 export default function HomePage() {
-  const { user } = useAuth();
   const dispatch = useAppDispatch();
-  const { profile, status, error: profileError } = useAppSelector((state) => state.user);
+  const { status, error: profileError } = useAppSelector((state) => state.user);
   const {
     transactions,
     accounts,
+    categories,
     budgets,
     budgetProgress,
     preferences,
@@ -38,16 +53,74 @@ export default function HomePage() {
   const [transactionDialogOpen, setTransactionDialogOpen] = useState(false);
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const [openTransactionAfterAccount, setOpenTransactionAfterAccount] = useState(false);
-  const firstName = (profile?.displayName || user?.displayName)?.trim().split(/\s+/)[0] || "there";
+  const [transactionType, setTransactionType] = useState<TransactionType>("EXPENSE");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+  const baseCurrency = preferences.baseCurrency;
   const currentMonthKey = monthKey(new Date(), preferences.timezone);
+  const [year = 1970, monthNumber = 1] = currentMonthKey.split("-").map(Number);
+  const previousMonthDate = new Date(Date.UTC(year, monthNumber - 2, 15, 12));
+  const previousMonthKey = monthKey(previousMonthDate, "UTC");
+  const previousMonthLabel = new Intl.DateTimeFormat(preferences.locale, {
+    month: "short",
+    timeZone: preferences.timezone,
+  }).format(previousMonthDate);
+  const currentMonthLabel = new Intl.DateTimeFormat(preferences.locale, {
+    month: "long",
+    year: "numeric",
+    timeZone: preferences.timezone,
+  }).format(new Date());
   const monthTransactions = useMemo(() => transactions.filter((transaction) =>
-    getDateKey(transaction.transactionDate, preferences.timezone).startsWith(currentMonthKey) && transaction.currency === preferences.baseCurrency,
-  ), [transactions, preferences.timezone, preferences.baseCurrency, currentMonthKey]);
+    getDateKey(transaction.transactionDate, preferences.timezone).startsWith(currentMonthKey) && transaction.currency === baseCurrency,
+  ), [transactions, preferences.timezone, baseCurrency, currentMonthKey]);
+  const previousTransactions = useMemo(() => transactions.filter((transaction) =>
+    getDateKey(transaction.transactionDate, preferences.timezone).startsWith(previousMonthKey) && transaction.currency === baseCurrency,
+  ), [transactions, preferences.timezone, baseCurrency, previousMonthKey]);
   const income = monthTransactions.filter((transaction) => transaction.type === "INCOME").reduce((sum, transaction) => sum + Number(transaction.amount), 0);
   const spent = monthTransactions.filter((transaction) => transaction.type === "EXPENSE").reduce((sum, transaction) => sum + Number(transaction.amount), 0);
-  const baseCurrencyAccounts = accounts.filter((account) => account.currency === preferences.baseCurrency);
-  const netWorth = baseCurrencyAccounts.reduce((sum, account) => sum + Number(account.balance) * (account.isLiability ? -1 : 1), 0);
-  const recentTransactions = transactions.slice(0, 5);
+  const previousIncome = previousTransactions.filter((transaction) => transaction.type === "INCOME").reduce((sum, transaction) => sum + Number(transaction.amount), 0);
+  const previousSpent = previousTransactions.filter((transaction) => transaction.type === "EXPENSE").reduce((sum, transaction) => sum + Number(transaction.amount), 0);
+  const baseCurrencyAccounts = accounts.filter((account) => account.currency === baseCurrency);
+  const availableBalance = baseCurrencyAccounts.reduce((sum, account) => sum + Number(account.balance) * (account.isLiability ? -1 : 1), 0);
+  const recentTransactions = transactions.slice(0, 4);
+
+  const weeklySpend = useMemo<WeeklySpend>(() => {
+    const current = [0, 0, 0, 0];
+    const previous = [0, 0, 0, 0];
+    const currentDays = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+    const previousDays = new Date(Date.UTC(year, monthNumber - 1, 0)).getUTCDate();
+    for (const transaction of transactions) {
+      if (transaction.type !== "EXPENSE" || transaction.currency !== baseCurrency) continue;
+      const dateKey = getDateKey(transaction.transactionDate, preferences.timezone);
+      const transactionMonth = dateKey.slice(0, 7);
+      const day = Number(dateKey.slice(8, 10));
+      if (transactionMonth === currentMonthKey) {
+        const bucket = Math.min(3, Math.floor(((day - 1) / currentDays) * 4));
+        current[bucket] = (current[bucket] ?? 0) + Number(transaction.amount);
+      } else if (transactionMonth === previousMonthKey) {
+        const bucket = Math.min(3, Math.floor(((day - 1) / previousDays) * 4));
+        previous[bucket] = (previous[bucket] ?? 0) + Number(transaction.amount);
+      }
+    }
+    return { current, previous };
+  }, [transactions, baseCurrency, preferences.timezone, currentMonthKey, previousMonthKey, year, monthNumber]);
+
+  const monthlyBudgets = budgets.filter((budget) => budget.period === "MONTHLY" && budget.currency === baseCurrency);
+  const budgetLimit = monthlyBudgets.reduce((sum, budget) => sum + Number(budget.amount), 0);
+  const budgetSpent = monthlyBudgets.reduce((sum, budget) => sum + Number(budgetProgress[budget.id]?.spentAmount ?? 0), 0);
+  const budgetRemaining = Math.max(0, budgetLimit - budgetSpent);
+  const budgetRatio = budgetLimit > 0 ? Math.max(0, (budgetSpent / budgetLimit) * 100) : 0;
+  const budgetPercent = Math.min(100, budgetRatio);
+  const budgetExceeded = budgetRatio > 100;
+  const chartMaximum = Math.max(1, ...weeklySpend.current, ...weeklySpend.previous);
+  const comparisonPercent = previousSpent > 0 ? ((previousSpent - spent) / previousSpent) * 100 : null;
+  const comparisonMessage = comparisonPercent === null
+    ? "Add a little activity to start your comparison."
+    : comparisonPercent > 0
+      ? `${comparisonPercent.toFixed(1)}% less than last month`
+      : comparisonPercent < 0
+        ? `${Math.abs(comparisonPercent).toFixed(1)}% more than last month`
+        : "About the same as last month";
 
   useEffect(() => {
     if (openTransactionAfterAccount && accounts.length) {
@@ -56,7 +129,25 @@ export default function HomePage() {
     }
   }, [accounts.length, openTransactionAfterAccount]);
 
-  function addTransaction() {
+  useEffect(() => {
+    if (!moreOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && !moreMenuRef.current?.contains(event.target)) setMoreOpen(false);
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMoreOpen(false);
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [moreOpen]);
+
+  function addTransaction(type: TransactionType = "EXPENSE") {
+    setTransactionType(type);
+    setMoreOpen(false);
     if (accounts.length === 0) {
       setOpenTransactionAfterAccount(true);
       setAccountDialogOpen(true);
@@ -70,70 +161,115 @@ export default function HomePage() {
   }
 
   return (
-    <motion.div initial={{ opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: "easeOut" }}>
-      <section className="homeWelcomeRow">
-        <div><p className="pageEyebrow">YOUR MONEY SPACE</p><h1>{greeting()}, {firstName}.</h1><p>Small steps add up. Here&apos;s a calmer view of your money today.</p></div>
-        <button className="buttonPrimary" type="button" onClick={addTransaction}><Icon name="plus" size={16} /> Add transaction</button>
-      </section>
+    <motion.div className={styles.overview} initial={{ opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: "easeOut" }}>
+      <header className={styles.header}>
+        <div>
+          <p className={styles.eyebrow}>YOUR MONTH AT A GLANCE</p>
+          <h1>Monthly overview</h1>
+          <p className={styles.subtitle}>Here&apos;s where your money went in {currentMonthLabel.split(" ")[0]}.</p>
+        </div>
+        <div className={styles.monthBadge}><Icon name="calendar" size={14} /><span>{currentMonthLabel}</span></div>
+      </header>
 
-      {status === "loading" && <p className="profileSync" role="status">Loading your profile from RupeeNest…</p>}
-      {status === "failed" && <div className="profileError" role="alert"><span>{profileError || "Your profile could not be loaded."}</span><button type="button" onClick={() => void dispatch(fetchCurrentUser())}>Try again</button></div>}
+      {status === "loading" && <p className={styles.profileSync} role="status">Loading your profile…</p>}
+      {status === "failed" && <div className={styles.profileError} role="alert"><span>{profileError || "Your profile could not be loaded."}</span><button type="button" onClick={() => void dispatch(fetchCurrentUser())}>Try again</button></div>}
 
       {loading ? <LoadState label="Putting your overview together…" /> : error ? <ErrorState message={error} onRetry={() => void refresh()} /> : (
         <>
-          <section className="homeMetricGrid" aria-label="Money overview">
-            <motion.article className="homeMetricCard balanceMetric panelShell" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .2 }}>
-              <div className="homeMetricTop"><span>Total balance</span><span className="homeMetricIcon"><Icon name="wallet" size={17} /></span></div>
-              <strong>{baseCurrencyAccounts.length ? formatMoney(netWorth, preferences.baseCurrency, preferences.locale) : "—"}</strong><small>{accounts.length ? `${baseCurrencyAccounts.length} ${preferences.baseCurrency} accounts · ${accounts.length} total` : "Add an account to see your total"}</small>
+          <section className={styles.summaryGrid} aria-label="Monthly totals">
+            <motion.article className={`${styles.summaryCard} ${styles.balanceCard}`} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .2 }}>
+              <div className={styles.summaryCardTop}><span>Available balance</span><span className={styles.summaryIcon}><Icon name="wallet" size={15} /></span></div>
+              <strong>{baseCurrencyAccounts.length ? formatMoney(availableBalance, baseCurrency, preferences.locale) : "—"}</strong>
+              <small>{baseCurrencyAccounts.length ? `Across ${baseCurrencyAccounts.length} ${baseCurrency} accounts` : "Add an account to see your balance"}</small>
             </motion.article>
-            <motion.article className="homeMetricCard panelShell" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .2, delay: .04 }}>
-              <div className="homeMetricTop"><span>Income this month</span><span className="homeMetricIcon homeMetricIncome"><Icon name="trend" size={17} /></span></div>
-              <strong>{formatMoney(income, preferences.baseCurrency, preferences.locale)}</strong><small>Money coming in</small>
+            <motion.article className={styles.summaryCard} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .2, delay: .04 }}>
+              <div className={styles.summaryCardTop}><span>Income</span><span className={`${styles.summaryIcon} ${styles.iconIncome}`}><Icon name="trend" size={15} /></span></div>
+              <strong>{formatMoney(income, baseCurrency, preferences.locale)}</strong>
+              <small className={income >= previousIncome ? styles.positive : styles.negative}>{changeText(income, previousIncome, previousMonthLabel)}</small>
             </motion.article>
-            <motion.article className="homeMetricCard panelShell" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .2, delay: .08 }}>
-              <div className="homeMetricTop"><span>Spent this month</span><span className="homeMetricIcon homeMetricSpend"><Icon name="transactions" size={17} /></span></div>
-              <strong>{formatMoney(spent, preferences.baseCurrency, preferences.locale)}</strong><small>A little more awareness, every day</small>
+            <motion.article className={styles.summaryCard} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .2, delay: .08 }}>
+              <div className={styles.summaryCardTop}><span>Expenses</span><span className={`${styles.summaryIcon} ${styles.iconExpense}`}><Icon name="arrow-up-right" size={15} /></span></div>
+              <strong>{formatMoney(spent, baseCurrency, preferences.locale)}</strong>
+              <small className={spent <= previousSpent ? styles.positive : styles.negative}>{changeText(spent, previousSpent, previousMonthLabel)}</small>
             </motion.article>
           </section>
 
-          <section className="homeContentGrid">
-            <article className="homePanel panelShell">
-              <div className="sectionHeader"><div><h2 className="sectionTitle">Recent activity</h2><p className="sectionDescription">A quick look at your latest money movements.</p></div><Link className="smallTextLink" href="/transactions">View all <Icon name="arrow-up-right" size={13} /></Link></div>
-              {recentTransactions.length ? <div>{recentTransactions.map((transaction) => <TransactionItem key={transaction.id} transaction={transaction} compact />)}</div> : <EmptyState title="A fresh start" description="Once you add your first transaction, it will show up here." action={<button className="buttonSecondary buttonSmall" type="button" onClick={addTransaction}><Icon name="plus" size={14} /> Add activity</button>} />}
-            </article>
+          <section className={styles.quickActions} aria-label="Quick actions">
+            <button className={styles.actionPrimary} type="button" onClick={() => addTransaction("EXPENSE")}><Icon name="plus" size={15} /> Add expense</button>
+            <button className={styles.actionSecondary} type="button" onClick={() => addTransaction("INCOME")}><Icon name="arrow-up-right" size={14} /> Add income</button>
+            <div className={styles.moreWrap} ref={moreMenuRef}>
+              <button className={styles.actionSecondary} type="button" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}><span className={styles.moreDots}>···</span> More</button>
+              <AnimatePresence>
+                {moreOpen && <motion.div className={styles.moreMenu} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: .14 }}>
+                  <button type="button" onClick={() => addTransaction("TRANSFER")}><Icon name="arrow-right" size={14} /> Add transfer</button>
+                  <Link href="/budgets" onClick={() => setMoreOpen(false)}><Icon name="budgets" size={14} /> Create a budget</Link>
+                  <Link href="/analytics" onClick={() => setMoreOpen(false)}><Icon name="analytics" size={14} /> Explore analytics</Link>
+                </motion.div>}
+              </AnimatePresence>
+            </div>
+          </section>
 
-            <article className="homePanel homeToolkit panelShell">
-              <div className="sectionHeader"><div><h2 className="sectionTitle">Your money toolkit</h2><p className="sectionDescription">A few thoughtful ways to get started.</p></div><span className="toolkitSparkle"><Icon name="sparkle" size={17} /></span></div>
-              <div className="toolkitRows">
-                <button className="toolkitRow" type="button" onClick={addTransaction}><span className="toolkitIcon"><Icon name="plus" size={16} /></span><span><strong>Track a transaction</strong><small>Start with one small step</small></span><Icon className="toolkitArrow" name="arrow-up-right" size={15} /></button>
-                <Link className="toolkitRow" href="/budgets"><span className="toolkitIcon"><Icon name="budgets" size={16} /></span><span><strong>Set a monthly budget</strong><small>Give your goals a little structure</small></span><Icon className="toolkitArrow" name="arrow-up-right" size={15} /></Link>
-                <Link className="toolkitRow" href="/analytics"><span className="toolkitIcon"><Icon name="analytics" size={16} /></span><span><strong>Find your patterns</strong><small>See the story in your spending</small></span><Icon className="toolkitArrow" name="arrow-up-right" size={15} /></Link>
+          <section className={styles.insightsGrid}>
+            <article className={`${styles.panel} ${styles.chartPanel}`}>
+              <div className={styles.panelHeader}>
+                <div><h2>Spending comparison</h2><p className={comparisonPercent !== null && comparisonPercent > 0 ? styles.positive : styles.muted}>{comparisonMessage}</p></div>
+                <div className={styles.chartPeriod}>⌄ <span>By week</span></div>
               </div>
-              <div className="toolkitHint"><Icon name="shield" size={14} /> Your account is protected with Google sign-in.</div>
+              <div className={styles.chartLegend}><span><i className={styles.legendCurrent} /> {currentMonthLabel.split(" ")[0]}</span><span><i className={styles.legendPrevious} /> {previousMonthLabel}</span></div>
+              <div className={styles.chart} role="img" aria-label={`Weekly spending comparison for ${currentMonthLabel} and ${previousMonthLabel}`}>
+                <div className={styles.chartYAxis}><span>{currencyCompact(chartMaximum, baseCurrency, preferences.locale)}</span><span>{currencyCompact(chartMaximum / 2, baseCurrency, preferences.locale)}</span><span>{currencyCompact(0, baseCurrency, preferences.locale)}</span></div>
+                <div className={styles.chartPlot}>
+                  <div className={styles.chartGridLines}><i /><i /><i /></div>
+                  {weeklySpend.current.map((amount, index) => (
+                    <div className={styles.chartWeek} key={index}>
+                      <div className={styles.chartBars}>
+                        <motion.span className={styles.barCurrent} initial={{ height: 0 }} animate={{ height: `${Math.max((amount / chartMaximum) * 100, amount ? 3 : 0)}%` }} transition={{ duration: .35, delay: index * .04 }} title={`${currentMonthLabel}: ${formatMoney(amount, baseCurrency, preferences.locale)}`} />
+                        <motion.span className={styles.barPrevious} initial={{ height: 0 }} animate={{ height: `${Math.max(((weeklySpend.previous[index] ?? 0) / chartMaximum) * 100, weeklySpend.previous[index] ? 3 : 0)}%` }} transition={{ duration: .35, delay: index * .04 + .03 }} title={`${previousMonthLabel}: ${formatMoney(weeklySpend.previous[index] ?? 0, baseCurrency, preferences.locale)}`} />
+                      </div>
+                      <span className={styles.weekLabel}>Wk {index + 1}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </article>
+
+            <article className={`${styles.panel} ${styles.budgetPanel}`}>
+              <div className={styles.budgetHeader}><h2>Monthly budget</h2><Link href="/budgets">View budgets <Icon name="arrow-up-right" size={12} /></Link></div>
+              {budgetLimit > 0 ? <>
+                <strong className={styles.budgetRemaining}>{formatMoney(budgetRemaining, baseCurrency, preferences.locale)} <span>left</span></strong>
+                <p className={styles.budgetTotals}>{formatMoney(budgetSpent, baseCurrency, preferences.locale)} spent of {formatMoney(budgetLimit, baseCurrency, preferences.locale)}</p>
+                <div className={styles.budgetProgress} role="progressbar" aria-label="Monthly budget used" aria-valuenow={Math.round(budgetPercent)} aria-valuemin={0} aria-valuemax={100}><motion.span initial={{ scaleX: 0 }} animate={{ scaleX: budgetPercent / 100 }} transition={{ duration: .45, ease: "easeOut" }} /></div>
+                <p className={styles.budgetPercent}>{Math.round(budgetPercent)}% of your monthly limit used</p>
+                <p className={budgetExceeded ? styles.budgetOver : styles.budgetGood}><span>{budgetExceeded ? "!" : "✓"}</span>{budgetExceeded ? "You’ve gone over your monthly limit." : "You’re under your monthly limit."}</p>
+              </> : <div className={styles.budgetEmpty}><p>Give this month a comfortable spending guide.</p><Link href="/budgets">Set a monthly budget <Icon name="arrow-right" size={13} /></Link></div>}
             </article>
           </section>
 
-          <section className="homeBottomGrid">
-            <article className="homePanel panelShell">
-              <div className="sectionHeader"><div><h2 className="sectionTitle">Budget check-in</h2><p className="sectionDescription">Keep your goals in view without the pressure.</p></div><Link className="smallTextLink" href="/budgets">All budgets <Icon name="arrow-up-right" size={13} /></Link></div>
-              {budgets.length ? <div className="homeBudgetList">{budgets.slice(0, 3).map((budget) => {
-                const progress = budgetProgress[budget.id];
-                const percent = Math.max(0, Math.min(100, progress?.percentageUsed ?? 0));
-                return <div className="homeBudgetRow" key={budget.id}><div className="homeBudgetTop"><strong>{budget.name}</strong><span>{Math.round(progress?.percentageUsed ?? 0)}%</span></div><div className="homeBudgetTrack"><motion.span initial={{ scaleX: 0 }} animate={{ scaleX: percent / 100 }} transition={{ duration: .45 }} /></div><small>{formatMoney(progress?.spentAmount ?? 0, budget.currency, preferences.locale)} of {formatMoney(budget.amount, budget.currency, preferences.locale)}</small></div>;
-              })}</div> : <EmptyState icon="budgets" title="No budgets to check in on" description="Make a small plan for the categories that matter to you." action={<Link className="buttonSecondary buttonSmall" href="/budgets">Explore budgets</Link>} />}
-            </article>
-            <article className="homeAccountCard panelShell">
-              <span className="homeAccountMark"><Icon name="wallet" size={17} /></span>
-              <p className="pageEyebrow">YOUR ACCOUNTS</p>
-              <strong>{accounts.length} connected</strong>
-              <span>{accounts.length ? `Balances in ${accounts.map((account) => account.currency).filter((value, index, items) => items.indexOf(value) === index).join(", ")}` : "Add an account to begin tracking"}</span>
-              <Link className="smallTextLink" href="/profile">Manage accounts <Icon name="arrow-up-right" size={13} /></Link>
-            </article>
+          <section className={`${styles.panel} ${styles.recentPanel}`}>
+            <div className={styles.recentHeader}><h2>Recent transactions</h2><Link href="/transactions">View all <Icon name="arrow-up-right" size={12} /></Link></div>
+            {recentTransactions.length ? (
+              <div className={styles.tableScroll}>
+                <table className={styles.transactionTable}>
+                  <thead><tr><th>Transaction</th><th>Category</th><th>Date</th><th>Amount</th></tr></thead>
+                  <tbody>{recentTransactions.map((transaction) => {
+                    const category = categories.find((item) => item.id === transaction.categoryId);
+                    const label = transaction.merchant || transaction.description || (transaction.type === "TRANSFER" ? "Transfer" : "Transaction");
+                    const iconName = transaction.type === "INCOME" ? "arrow-up-right" : transaction.type === "TRANSFER" ? "arrow-right" : "wallet";
+                    return <tr key={transaction.id}>
+                      <td><span className={`${styles.transactionMark} ${transaction.type === "INCOME" ? styles.transactionMarkIncome : ""}`}><Icon name={iconName} size={13} /></span><strong>{label}</strong></td>
+                      <td>{category?.name ?? (transaction.type === "INCOME" ? "Income" : transaction.type === "TRANSFER" ? "Transfer" : "Uncategorised")}</td>
+                      <td>{formatDate(transaction.transactionDate, preferences)}</td>
+                      <td className={transaction.type === "INCOME" ? styles.amountIncome : styles.amountExpense}>{transaction.type === "INCOME" ? "+" : transaction.type === "EXPENSE" ? "−" : ""}{formatMoney(transaction.amount, transaction.currency, preferences.locale)}</td>
+                    </tr>;
+                  })}</tbody>
+                </table>
+              </div>
+            ) : <div className={styles.emptyRecent}><span><Icon name="transactions" size={17} /></span><strong>No transactions yet</strong><p>Add your first expense or income and it will appear here.</p></div>}
           </section>
         </>
       )}
 
-      <TransactionModal open={transactionDialogOpen} onClose={() => setTransactionDialogOpen(false)} onSave={saveTransaction} onAddAccount={() => { setOpenTransactionAfterAccount(true); setTransactionDialogOpen(false); setAccountDialogOpen(true); }} />
+      <TransactionModal open={transactionDialogOpen} initialType={transactionType} onClose={() => setTransactionDialogOpen(false)} onSave={saveTransaction} onAddAccount={() => { setOpenTransactionAfterAccount(true); setTransactionDialogOpen(false); setAccountDialogOpen(true); }} />
       <AccountModal open={accountDialogOpen} onClose={() => setAccountDialogOpen(false)} onSave={createAccount} />
     </motion.div>
   );

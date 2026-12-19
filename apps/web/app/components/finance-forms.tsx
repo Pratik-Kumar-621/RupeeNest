@@ -20,14 +20,15 @@ type TransactionModalProps = {
   open: boolean;
   transaction?: Transaction | null;
   initialDate?: string;
+  initialType?: TransactionType;
   onClose: () => void;
   onSave: (input: TransactionInput) => Promise<void>;
   onAddAccount?: () => void;
 };
 
-export function TransactionModal({ open, transaction, initialDate, onClose, onSave, onAddAccount }: TransactionModalProps) {
+export function TransactionModal({ open, transaction, initialDate, initialType = "EXPENSE", onClose, onSave, onAddAccount }: TransactionModalProps) {
   const { accounts, categories, preferences, saving } = useFinance();
-  const [type, setType] = useState<TransactionType>(transaction?.type ?? "EXPENSE");
+  const [type, setType] = useState<TransactionType>(transaction?.type ?? initialType);
   const [accountId, setAccountId] = useState(transaction?.accountId ?? "");
   const [destinationAccountId, setDestinationAccountId] = useState(transaction?.destinationAccountId ?? "");
   const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? "");
@@ -42,7 +43,7 @@ export function TransactionModal({ open, transaction, initialDate, onClose, onSa
 
   useEffect(() => {
     if (!open) return;
-    setType(transaction?.type ?? "EXPENSE");
+    setType(transaction?.type ?? initialType);
     setAccountId(transaction?.accountId ?? defaultAccountId ?? firstAccountId ?? "");
     setDestinationAccountId(transaction?.destinationAccountId ?? "");
     setCategoryId(transaction?.categoryId ?? "");
@@ -52,7 +53,7 @@ export function TransactionModal({ open, transaction, initialDate, onClose, onSa
     setNotes(transaction?.notes ?? "");
     setTransactionDate(dateValue(transaction?.transactionDate ?? initialDate, preferences.timezone));
     setFormError(null);
-  }, [open, transaction, initialDate, defaultAccountId, firstAccountId, preferences.timezone]);
+  }, [open, transaction, initialDate, initialType, defaultAccountId, firstAccountId, preferences.timezone]);
 
   const categoriesForType = useMemo(
     () => categories.filter((category) => category.type === (type === "INCOME" ? "INCOME" : "EXPENSE")),

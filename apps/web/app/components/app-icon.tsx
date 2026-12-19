@@ -6,6 +6,7 @@ export type IconName =
   | "budgets"
   | "analytics"
   | "profile"
+  | "calendar"
   | "arrow-up-right"
   | "arrow-right"
   | "sparkle"
@@ -23,6 +24,7 @@ const paths: Record<IconName, ReactNode> = {
   budgets: <><rect x="3.5" y="4" width="17" height="16" rx="3" /><path d="M8 8h8M8 12h5" /><path d="M16.5 16.5v-4m-2 2h4" /></>,
   analytics: <><path d="M4 19.5h16" /><path d="M6.5 16V10m5 6V5m5 11v-8" /><path d="m5.5 7.5 5-3 5 3 3.5-2" /></>,
   profile: <><circle cx="12" cy="8" r="3.5" /><path d="M4.5 20c.8-3.4 3.4-5 7.5-5s6.7 1.6 7.5 5" /></>,
+  calendar: <><rect x="3.5" y="5" width="17" height="16" rx="2.5" /><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01" /></>,
   "arrow-up-right": <><path d="M7 17 17 7M8 7h9v9" /></>,
   "arrow-right": <><path d="M4 12h15M13 6l6 6-6 6" /></>,
   sparkle: <><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z" /><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" /></>,
