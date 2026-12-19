@@ -7,6 +7,7 @@ import { useAuth } from "../components/auth-provider";
 import { Icon, type IconName } from "../components/app-icon";
 import styles from "../components/protected-layout.module.css";
 import { useAppSelector } from "@/store/hooks";
+import { FinanceProvider } from "../components/finance-context";
 
 const navigation: { href: string; label: string; icon: IconName }[] = [
   { href: "/home", label: "Overview", icon: "home" },
@@ -118,7 +119,9 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
             </button>
           </div>
         </header>
-        <main className={styles.pageContent}>{children}</main>
+        <FinanceProvider>
+          <main className={styles.pageContent}>{children}</main>
+        </FinanceProvider>
       </div>
     </div>
   );

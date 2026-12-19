@@ -1,0 +1,75 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 22px;
+  background: rgba(17, 36, 29, .38);
+  backdrop-filter: blur(5px);
+}
+
+.dialog {
+  width: min(100%, 560px);
+  max-height: min(88vh, 820px);
+  overflow: auto;
+  outline: 0;
+  border: 1px solid #e8ede5;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 28px 80px rgba(14, 35, 27, .2);
+}
+
+.small { width: min(100%, 430px); }
+.medium { width: min(100%, 560px); }
+.large { width: min(100%, 700px); }
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px 25px 19px;
+  border-bottom: 1px solid #eef1eb;
+}
+
+.title { color: #234538; font-size: 19px; font-weight: 680; letter-spacing: -.45px; }
+.description { max-width: 480px; margin-top: 6px; color: #859188; font-size: 11px; line-height: 1.55; }
+.closeButton { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid #e9eee7; border-radius: 10px; background: #fff; color: #718178; font-size: 23px; line-height: 1; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.closeButton:hover { background: #f5f8f2; color: #2d5742; }
+.formBody { padding: 20px 25px 5px; }
+.formGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 13px; }
+.fullField { grid-column: 1 / -1; }
+.field { display: flex; min-width: 0; flex-direction: column; gap: 7px; }
+.field label { color: #66766b; font-size: 10px; font-weight: 650; }
+.field input, .field select, .field textarea { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid #e2e9df; border-radius: 10px; outline: 0; background: #fbfcfa; color: #334b3d; font-size: 11px; transition: border-color .15s ease, box-shadow .15s ease; }
+.field textarea { min-height: 76px; padding-top: 10px; resize: vertical; }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: #93ae7c; box-shadow: 0 0 0 3px rgba(134, 165, 110, .12); }
+.field input::placeholder, .field textarea::placeholder { color: #adb6ad; }
+.hint { color: #9aa59c; font-size: 9px; line-height: 1.5; }
+.checkRow { display: flex; align-items: center; gap: 9px; color: #738176; font-size: 10px; cursor: pointer; }
+.checkRow input { width: 15px; height: 15px; accent-color: #315d43; }
+.footer { display: flex; justify-content: flex-end; gap: 9px; padding: 19px 25px 23px; }
+.primaryButton, .secondaryButton, .dangerButton { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 15px; border: 1px solid transparent; border-radius: 10px; font-size: 10px; font-weight: 680; cursor: pointer; transition: background .15s ease, transform .15s ease; }
+.primaryButton { background: #1b4438; color: #fff; }
+.primaryButton:hover { transform: translateY(-1px); background: #275844; }
+.secondaryButton { border-color: #e6ebe3; background: white; color: #6d7b71; }
+.secondaryButton:hover { background: #f6f8f4; }
+.dangerButton { background: #a75247; color: #fff; }
+.dangerButton:hover { background: #92463e; }
+.primaryButton:disabled, .secondaryButton:disabled, .dangerButton:disabled { opacity: .55; cursor: wait; transform: none; }
+
+@media (max-width: 600px) {
+  .overlay { align-items: end; padding: 0; }
+  .dialog { width: 100%; max-height: 92dvh; border-radius: 20px 20px 0 0; }
+  .header { padding: 20px 19px 16px; }
+  .formBody { padding: 17px 19px 5px; }
+  .footer { padding: 16px 19px calc(19px + env(safe-area-inset-bottom)); }
+  .formGrid { gap: 13px 10px; }
+}
+
+@media (max-width: 430px) {
+  .formGrid { grid-template-columns: 1fr; }
+  .fullField { grid-column: auto; }
+}

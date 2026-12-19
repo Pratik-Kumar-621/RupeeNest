@@ -28,6 +28,8 @@ function corsHeaders(
   response: ServerResponse,
 ): boolean {
   const origin = request.headers.origin;
+  console.log("Allowed CORS origins:", env.CORS_ORIGINS);
+  console.log("Incoming origin:", request.headers.origin);
   if (!origin) return true;
   if (!env.CORS_ORIGINS.includes(origin)) return false;
   response.setHeader("Access-Control-Allow-Origin", origin);
