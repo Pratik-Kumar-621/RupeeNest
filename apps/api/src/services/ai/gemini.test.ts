@@ -1,4 +1,4 @@
-import { generateAIResponse } from "./gemini.service";
+import { generateAIResponse } from "./gemini.service.js";
 
 async function testGemini() {
   const response = await generateAIResponse(
