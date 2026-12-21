@@ -15,6 +15,7 @@ const navigation: { href: string; label: string; icon: IconName }[] = [
   { href: "/calendar", label: "Calendar", icon: "calendar" },
   { href: "/budgets", label: "Budgets", icon: "budgets" },
   { href: "/analytics", label: "Analytics", icon: "analytics" },
+  { href: "/ai", label: "AI Assistant", icon: "sparkle" },
   { href: "/profile", label: "Profile", icon: "profile" },
 ];
 
@@ -24,6 +25,7 @@ const pageTitles: Record<string, string> = {
   "/calendar": "Transaction calendar",
   "/budgets": "Budgets",
   "/analytics": "Analytics",
+  "/ai": "AI Assistant",
   "/profile": "Your profile",
 };
 
