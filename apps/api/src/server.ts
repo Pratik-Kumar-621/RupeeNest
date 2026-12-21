@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { ApolloServer, HeaderMap } from "@apollo/server";
 import {
   createServer as createHttpServer,
